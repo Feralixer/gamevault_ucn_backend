@@ -3,6 +3,7 @@
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from slowapi.errors import RateLimitExceeded
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.configuracion.errores import (
@@ -43,6 +44,26 @@ def registrar_manejadores_errores(app: FastAPI) -> None:
                 },
             )
         return respuesta_error(error.codigo_http, error.tipo, error.mensaje)
+
+    @app.exception_handler(RateLimitExceeded)
+    async def manejar_limite(
+        peticion: Request, error: RateLimitExceeded
+    ) -> JSONResponse:
+        logger.warning(
+            "Limite de peticiones excedido",
+            extra={
+                "evento": "limite_excedido",
+                "datos": {
+                    "ruta": peticion.url.path,
+                    "ip": peticion.client.host if peticion.client else None,
+                },
+            },
+        )
+        return respuesta_error(
+            429,
+            "demasiadas_solicitudes",
+            f"Demasiadas solicitudes, limite: {error.detail}",
+        )
 
     @app.exception_handler(RequestValidationError)
     async def manejar_validacion(

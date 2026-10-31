@@ -24,6 +24,10 @@ class Configuracion(BaseSettings):
     codigo_max_intentos: int = 5
     horas_eliminar_no_verificados: int = 24
 
+    # Seguridad y limites en peticiones
+    limite_peticiones_auth: str = "5/minute"
+    minutos_intervalo_tareas: int = 60
+
     # Resend
     resend_api_key: str = ""
     correo_remitente: str = "onboarding@resend.dev"

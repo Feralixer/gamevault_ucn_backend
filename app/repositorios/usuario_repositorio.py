@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlmodel import Session, delete, select
+from sqlmodel import delete, select, Session, col, func
 
 from app.modelos.usuario import CodigoVerificacion, TokenRevocado, Usuario
 
@@ -37,6 +37,45 @@ class CodigoVerificacionRepositorio:
         self.sesion.commit()
         self.sesion.refresh(codigo)
         return codigo
+
+    def listar(
+        self, busqueda: str | None, baneado: bool | None, pagina: int, limite: int
+    ) -> tuple[list[Usuario], int]:
+        filtros = []
+        if busqueda:
+            filtros.append(
+                col(Usuario.nombre).ilike(f"%{busqueda}%")
+                | col(Usuario.correo).ilike(f"%{busqueda}%")
+            )
+        if baneado is not None:
+            filtros.append(Usuario.baneado == baneado)
+
+        total = self.sesion.exec(
+            select(func.count()).select_from(Usuario).where(*filtros)
+        ).one()
+        consulta = (
+            select(Usuario)
+            .where(*filtros)
+            .order_by(Usuario.id)
+            .offset((pagina - 1) * limite)
+            .limit(limite)
+        )
+        return list(self.sesion.exec(consulta).all()), total
+
+    def eliminar_no_verificados(self, creados_antes_de: datetime) -> int:
+        """Borra las cuentas sin verificar creadas antes de la fecha indicada"""
+        ids = select(Usuario.id).where(
+            col(Usuario.verificado).is_(False),
+            Usuario.fecha_creacion < creados_antes_de,
+        )
+        self.sesion.exec(
+            delete(CodigoVerificacion).where(
+                col(CodigoVerificacion.usuario_id).in_(ids)
+            )
+        )
+        resultado = self.sesion.exec(delete(Usuario).where(col(Usuario.id).in_(ids)))
+        self.sesion.commit()
+        return resultado.rowcount
 
     def eliminar(self, codigo: CodigoVerificacion) -> None:
         self.sesion.delete(codigo)

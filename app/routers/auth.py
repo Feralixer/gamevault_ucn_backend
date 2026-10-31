@@ -1,5 +1,7 @@
-from fastapi import APIRouter, BackgroundTasks, status
+from fastapi import APIRouter, BackgroundTasks, Request, status
 
+from app.configuracion.config import obtener_configuracion
+from app.configuracion.limitador import limitador
 from app.dependencias.auth import AuthServicioDep, PayloadTokenDep, UsuarioActualDep
 from app.esquemas.usuario import (
     LoginEntrada,
@@ -14,12 +16,18 @@ from app.utilidades.correo import enviar_codigo_verificacion
 
 router = APIRouter(prefix="/auth", tags=["Autenticacion"])
 
+LIMITE = obtener_configuracion().limite_peticiones_auth
+
 
 @router.post(
     "/registro", response_model=UsuarioRespuesta, status_code=status.HTTP_201_CREATED
 )
+@limitador.limit(LIMITE)
 def registrar(
-    datos: RegistroEntrada, servicio: AuthServicioDep, tareas: BackgroundTasks
+    request: Request,
+    datos: RegistroEntrada,
+    servicio: AuthServicioDep,
+    tareas: BackgroundTasks,
 ):
     usuario, codigo = servicio.registrar(datos)
     tareas.add_task(enviar_codigo_verificacion, usuario.correo, usuario.nombre, codigo)
@@ -27,14 +35,19 @@ def registrar(
 
 
 @router.post("/verificar", response_model=MensajeRespuesta)
-def verificar(datos: VerificacionEntrada, servicio: AuthServicioDep):
+@limitador.limit(LIMITE)
+def verificar(request: Request, datos: VerificacionEntrada, servicio: AuthServicioDep):
     servicio.verificar(datos.correo, datos.codigo)
     return MensajeRespuesta(mensaje="Cuenta verificada correctamente")
 
 
 @router.post("/reenviar-codigo", response_model=MensajeRespuesta)
+@limitador.limit(LIMITE)
 def reenviar_codigo(
-    datos: ReenvioCodigoEntrada, servicio: AuthServicioDep, tareas: BackgroundTasks
+    request: Request,
+    datos: ReenvioCodigoEntrada,
+    servicio: AuthServicioDep,
+    tareas: BackgroundTasks,
 ):
     usuario, codigo = servicio.reenviar_codigo(datos.correo)
     tareas.add_task(enviar_codigo_verificacion, usuario.correo, usuario.nombre, codigo)
@@ -42,7 +55,8 @@ def reenviar_codigo(
 
 
 @router.post("/login", response_model=TokenRespuesta)
-def iniciar_sesion(datos: LoginEntrada, servicio: AuthServicioDep):
+@limitador.limit(LIMITE)
+def iniciar_sesion(request: Request, datos: LoginEntrada, servicio: AuthServicioDep):
     token, segundos = servicio.iniciar_sesion(datos)
     return TokenRespuesta(token_acceso=token, expira_en_segundos=segundos)
 
