@@ -70,3 +70,19 @@ def requiere_admin(usuario: UsuarioActualDep) -> Usuario:
 
 
 AdminDep = Annotated[Usuario, Depends(requiere_admin)]
+
+
+def obtener_usuario_opcional(
+    sesion: SesionDep,
+    credenciales: Annotated[
+        HTTPAuthorizationCredentials | None, Depends(esquema_bearer)
+    ],
+) -> Usuario | None:
+    """Para rutas que aceptan invitados (carrito): si no hay token devuelve None."""
+    if credenciales is None:
+        return None
+    payload = obtener_payload_token(sesion, credenciales)
+    return obtener_usuario_actual(sesion, payload)
+
+
+UsuarioOpcionalDep = Annotated[Usuario | None, Depends(obtener_usuario_opcional)]

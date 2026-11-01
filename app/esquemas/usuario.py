@@ -50,6 +50,12 @@ class LoginEntrada(BaseModel):
     correo: EmailStr
     contrasena: str
 
+    id_invitado: str | None = Field(
+        default=None,
+        max_length=64,
+        description="Si se envia, el carrito de invitado se fusiona con el del usuario",
+    )
+
     @field_validator("correo")
     @classmethod
     def normalizar_correo(cls, valor: str) -> str:

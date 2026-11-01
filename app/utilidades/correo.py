@@ -9,28 +9,38 @@ configuracion = obtener_configuracion()
 logger = obtener_logger("correo")
 
 
-def enviar_correo(destinatario: str, asunto: str, html: str) -> bool:
-    """Envia un correo. Pensado para ejecutarse en segundo plano (BackgroundTasks)"""
+def enviar_correo(
+    destinatario: str, asunto: str, html: str, adjuntos: list[dict] | None = None
+) -> bool:
+    """Envia un correo. Pensado para ejecutarse en segundo plano (BackgroundTasks) adjuntos: lista de {"nombre": "boleta.pdf", "contenido": bytes}"""
     if not configuracion.resend_api_key:
         logger.info(
             "Correo simulado (sin RESEND_API_KEY)",
             extra={
                 "evento": "correo_simulado",
-                "datos": {"para": destinatario, "asunto": asunto, "html": html},
+                "datos": {
+                    "para": destinatario,
+                    "asunto": asunto,
+                    "html": html,
+                    "adjuntos": [a["nombre"] for a in adjuntos or []],
+                },
             },
         )
         return True
 
     resend.api_key = configuracion.resend_api_key
+    parametros = {
+        "from": configuracion.correo_remitente,
+        "to": [destinatario],
+        "subject": asunto,
+        "html": html,
+    }
+    if adjuntos:
+        parametros["attachments"] = [
+            {"filename": a["nombre"], "content": list(a["contenido"])} for a in adjuntos
+        ]
     try:
-        resend.Emails.send(
-            {
-                "from": configuracion.correo_remitente,
-                "to": [destinatario],
-                "subject": asunto,
-                "html": html,
-            }
-        )
+        resend.Emails.send(parametros)
         logger.info(
             "Correo enviado",
             extra={"evento": "correo_enviado", "datos": {"para": destinatario}},
