@@ -1,5 +1,6 @@
 from fastapi import APIRouter, BackgroundTasks, Request, status
-
+from app.dependencias.pedidos import CarritoServicioDep
+from app.utilidades.seguridad import decodificar_token
 from app.configuracion.config import obtener_configuracion
 from app.configuracion.limitador import limitador
 from app.dependencias.auth import AuthServicioDep, PayloadTokenDep, UsuarioActualDep
@@ -56,8 +57,15 @@ def reenviar_codigo(
 
 @router.post("/login", response_model=TokenRespuesta)
 @limitador.limit(LIMITE)
-def iniciar_sesion(request: Request, datos: LoginEntrada, servicio: AuthServicioDep):
+def iniciar_sesion(
+    request: Request,
+    datos: LoginEntrada,
+    servicio: AuthServicioDep,
+    carritos: CarritoServicioDep,
+):
     token, segundos = servicio.iniciar_sesion(datos)
+    if datos.id_invitado:
+        carritos.fusionar(datos.id_invitado, int(decodificar_token(token)["sub"]))
     return TokenRespuesta(token_acceso=token, expira_en_segundos=segundos)
 
 
