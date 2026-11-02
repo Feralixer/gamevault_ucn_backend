@@ -9,7 +9,7 @@ from app.configuracion.config import obtener_configuracion
 from app.configuracion.limitador import limitador
 from app.configuracion.manejadores_errores import registrar_manejadores_errores
 from app.configuracion.registro import configurar_registro, obtener_logger
-from app.routers import admin_usuarios, auth, catalogo, comunidad
+from app.routers import admin_usuarios, auth, catalogo, comunidad, pedidos
 from app.tareas.mantenimiento import crear_planificador
 
 configurar_registro()
@@ -42,6 +42,7 @@ app.include_router(auth.router)
 app.include_router(admin_usuarios.router)
 app.include_router(comunidad.router)
 app.include_router(catalogo.router)
+app.include_router(pedidos.router)
 
 
 @app.get("/", tags=["Inicio"])
